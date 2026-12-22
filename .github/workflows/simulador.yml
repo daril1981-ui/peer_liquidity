@@ -1,0 +1,33 @@
+name: Simulador LP fin de semana (dinero ficticio)
+on:
+  schedule:
+    - cron: '12 21-23 * * 5'
+    - cron: '12 * * * 6,0'
+    - cron: '12 0-6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: simulador-lp
+jobs:
+  simular:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python simulador.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: Guardar estado
+        if: always()
+        run: |
+          git add simulador_estado.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "simulador-lp"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -qm "Simulador: estado"
+          git pull -q --rebase && git push -q
